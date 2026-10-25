@@ -6,7 +6,6 @@ RUN useradd --create-home appuser \
     && pip install --no-cache-dir uv
 
 COPY libs ./libs
-COPY config ./config
 
 COPY jobs/live_tickers/pyproject.toml ./jobs/live_tickers/pyproject.toml
 COPY jobs/live_tickers/uv.lock ./jobs/live_tickers/uv.lock
@@ -26,5 +25,5 @@ RUN chown -R appuser:appuser /home/source
 
 USER appuser
 
-CMD ["python", "jobs/live_tickers/tickers/job.py"]
+CMD ["python", "-m", "jobs.live_tickers.tickers.job"]
 

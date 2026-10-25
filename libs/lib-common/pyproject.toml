@@ -8,7 +8,9 @@ version = "0.1.0"
 description = "Shared common library used by multiple jobs."
 readme = "README.md"
 requires-python = ">=3.12,<3.14"
-dependencies = []
+dependencies = [
+  "ccxt==4.5.28"
+]
 
 # Defines dependencies used only for development, testing, linting, and type checking.
 [dependency-groups]

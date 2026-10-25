@@ -9,7 +9,6 @@ version = "0.1.0"
 description = "Streams live cryptocurrency tickers from multiple enabled exchanges"
 requires-python = ">=3.12,<3.14"
 dependencies = [
-  "ccxt==4.5.28",
   "colorama==0.4.6",
   "pymongo==4.16.0",
   "python-dotenv==1.2.2",

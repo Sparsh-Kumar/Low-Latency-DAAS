@@ -6,7 +6,6 @@ RUN useradd --create-home appuser \
     && pip install --no-cache-dir uv
 
 COPY libs ./libs
-COPY config ./config
 
 COPY jobs/live_trades/pyproject.toml ./jobs/live_trades/pyproject.toml
 COPY jobs/live_trades/uv.lock ./jobs/live_trades/uv.lock
@@ -26,6 +25,6 @@ RUN chown -R appuser:appuser /home/source
 
 USER appuser
 
-CMD ["python", "jobs/live_trades/trades/job.py"]
+CMD ["python", "-m", "jobs.live_trades.trades.job"]
 
 
