@@ -43,6 +43,7 @@ lib-database = { path = "../../libs/lib-database" }
 # Configures pytest discovery, asyncio behavior, and coverage reporting.
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["../.."]
 markers=[
   "unit: marks unit tests",
   "integration: marks integration tests requiring external services",

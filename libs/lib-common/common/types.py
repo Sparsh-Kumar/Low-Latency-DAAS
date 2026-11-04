@@ -17,3 +17,18 @@ class GetSymbolsParams:
 @dataclass
 class TickerCmdResponse:
   exchange_symbols: list[dict[str, str]]
+
+
+@dataclass
+class TradeInformation:
+  id: str = ""
+  symbol: str = ""
+  price: str = ""
+  amount: str = ""
+  side: str = ""
+  timestamp: int | None = None
+
+
+class MarketType:
+  SPOT = "spot"
+  PERP_FUTURE = "future"

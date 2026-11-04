@@ -60,16 +60,26 @@ class LiveTickers(BaseJob):
 
 async def main() -> None:
 
-  postgres_instance: BaseDatabase = PostgresDatabase(os.getenv("POSTGRES_DATABASE_URI"))
+  postgres_database_uri: str | None = os.getenv("POSTGRES_DATABASE_URI")
+  application_database_name: str | None = os.getenv("APPLICATION_DATABASE_NAME")
+  enabled_exchanges_table_name: str | None = os.getenv("ENABLED_EXCHANGES_TABLE_NAME")
+  tickers_table_name: str | None = os.getenv("TICKERS_TABLE_NAME")
+
+  if not postgres_database_uri:
+    raise Exception("Postgres database URI is required.")
+  if not application_database_name:
+    raise Exception("Application database name is required.")
+  if not enabled_exchanges_table_name:
+    raise Exception("Enabled exchanges table name is required.")
+  if not tickers_table_name:
+    raise Exception("Tickers table name is required.")
+
+  postgres_instance: BaseDatabase = PostgresDatabase(postgres_database_uri)
   postgres_instance.initialize()
 
-  database_handle = postgres_instance.get_database(os.getenv("APPLICATION_DATABASE_NAME"))
-  exchange_table_handle = postgres_instance.get_table(
-    database_handle, os.getenv("ENABLED_EXCHANGES_TABLE_NAME")
-  )
-  ticker_table_handle = postgres_instance.get_table(
-    database_handle, os.getenv("TICKERS_TABLE_NAME")
-  )
+  database_handle = postgres_instance.get_database(application_database_name)
+  exchange_table_handle = postgres_instance.get_table(database_handle, enabled_exchanges_table_name)
+  ticker_table_handle = postgres_instance.get_table(database_handle, tickers_table_name)
   enabled_exchanges = postgres_instance.find_many(exchange_table_handle)
   logger: CustomLogger = CustomLogger()
 

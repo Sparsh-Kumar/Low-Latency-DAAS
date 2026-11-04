@@ -1,9 +1,16 @@
 FROM python:3.12-slim
 
+# Use the official uv binary image so the build does not depend on PyPI having
+# a reachable package index for installing uv with pip.
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+
 WORKDIR /home/source
 
-RUN useradd --create-home appuser \
-    && pip install --no-cache-dir uv
+# Downloads can be slow under linux/amd64 emulation; allow longer reads and retries.
+ENV UV_HTTP_TIMEOUT=300 \
+    UV_HTTP_RETRIES=5
+
+RUN useradd --create-home appuser
 
 COPY libs ./libs
 
