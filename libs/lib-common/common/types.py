@@ -29,6 +29,19 @@ class TradeInformation:
   timestamp: int | None = None
 
 
+@dataclass
+class OrderbookInformation:
+  symbol: str = ""
+  timestamp: int | None = None
+  nonce: int | None = None
+  top_bid: str = ""
+  top_bid_amnt: str = ""
+  top_ask: str = ""
+  top_ask_amnt: str = ""
+  bids: list[list[float]] | None = None
+  asks: list[list[float]] | None = None
+
+
 class MarketType:
   SPOT = "spot"
   PERP_FUTURE = "future"
