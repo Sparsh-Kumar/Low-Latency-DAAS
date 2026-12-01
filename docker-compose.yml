@@ -17,7 +17,7 @@ services:
       KAFKA_LOG_DIRS: "/var/lib/kafka/data"
 
     volumes:
-      - kafka_kraft:/var/lib/kafka/data
+      - kafka_controller:/var/lib/kafka/data
 
   kafka-broker:
     image: confluentinc/cp-kafka:7.9.6
@@ -104,7 +104,7 @@ services:
 
 
 volumes:
-  kafka_kraft:
+  kafka_controller:
     driver: local
   kafka_broker:
     driver: local
