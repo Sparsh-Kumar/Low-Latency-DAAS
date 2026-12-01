@@ -9,7 +9,9 @@ description = "Shared common library used by multiple jobs."
 readme = "README.md"
 requires-python = ">=3.12,<3.14"
 dependencies = [
-  "ccxt==4.5.28"
+  "ccxt==4.5.28",
+  "aiokafka>=0.12,<1",
+  "python-dotenv==1.2.2"
 ]
 
 # Defines dependencies used only for development, testing, linting, and type checking.

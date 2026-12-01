@@ -1,5 +1,13 @@
 services:
 
+  kafka-controller:
+    ports:
+      - "9093:9093"
+
+  kafka-broker:
+    ports:
+      - "9092:9092"
+
   mongodb:
     ports:
       - "27017:27017"

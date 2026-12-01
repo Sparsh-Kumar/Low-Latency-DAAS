@@ -4,6 +4,7 @@ from typing import Any
 
 import ccxt.pro as ccxtpro  # type: ignore
 from common.base_job import BaseJob  # type: ignore
+from common.kafka import KafkaInstance  # type: ignore
 from common.types import OrderbookInformation  # type: ignore
 from logger.logger import CustomLogger  # type: ignore
 
@@ -17,6 +18,8 @@ class LiveOrderbooks(BaseJob):
     self._exchange_id: str | None = self._job_payload.get("exchange_id", None)
     self._exchange_symbols: list[str] | None = self._job_payload.get("exchange_symbols", None)
     self._market_type: str | None = self._job_payload.get("market_type", None)
+    self._kafka: KafkaInstance | None = self._job_payload.get("kafka", None)
+    self._kafka_topic: str | None = self._job_payload.get("kafka_topic", None)
     if not self._logger:
       self._logger = CustomLogger()
     self._exchange_config: dict[str, Any] = {
@@ -48,8 +51,8 @@ class LiveOrderbooks(BaseJob):
           bids=bids,
           asks=asks,
         )
-        # Push into some stream (Redis stream or Kafka -> To be decided)
-        print(orderbook_information, flush=True)
+        partition_key = f"{symbol}:{self._market_type}:{self._exchange_id}"
+        await self._kafka.publish(self._kafka_topic, partition_key, orderbook_information)
     except Exception as e:
       self._logger.error(
         f"Failed to get orderbooks of exchange={self._exchange_id}, "
@@ -63,6 +66,8 @@ async def main() -> None:
   exchange_id: str | None = os.getenv("EXCHANGE_ID")
   market_type: str | None = os.getenv("MARKET_TYPE")
   exchange_symbols: list[str] = os.getenv("EXCHANGE_SYMBOLS").split(",")
+  kafka_connection_uri: str | None = os.getenv("KAFKA_BOOTSTRAP_SERVERS")
+  kafka_topic: str | None = os.getenv("KAFKA_TOPIC")
 
   if not exchange_id:
     raise Exception("Exchange Id is required.")
@@ -70,6 +75,14 @@ async def main() -> None:
     raise Exception("Market type is required.")
   if not exchange_symbols or not len(exchange_symbols):
     raise Exception("Exchange symbols are required.")
+  if not kafka_connection_uri:
+    raise Exception("Kafka bootstrap servers are required.")
+  if not kafka_topic:
+    raise Exception("Kafka topic is required.")
+
+  kafka = KafkaInstance(kafka_connection_uri)
+  await kafka.connect()
+  await kafka.create_topic(kafka_topic)
 
   logger: CustomLogger = CustomLogger()
   live_orderbooks_job: LiveOrderbooks = LiveOrderbooks(
@@ -79,6 +92,8 @@ async def main() -> None:
       "exchange_id": exchange_id,
       "exchange_symbols": exchange_symbols,
       "market_type": market_type,
+      "kafka": kafka,
+      "kafka_topic": kafka_topic,
     },
   )
   await live_orderbooks_job.execute()

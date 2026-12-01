@@ -57,7 +57,7 @@ def test_live_orderbooks_initializes_exchange_with_market_configuration() -> Non
 
 
 @pytest.mark.unit
-async def test_live_orderbooks_execute_prints_received_orderbook_and_closes_exchange(
+async def test_live_orderbooks_execute_publishes_received_orderbook_and_closes_exchange(
   capsys: pytest.CaptureFixture[str],
 ) -> None:
   logger_instance_mock = MagicMock()
@@ -75,6 +75,8 @@ async def test_live_orderbooks_execute_prints_received_orderbook_and_closes_exch
     ]
   )
   exchange_instance_mock.close = AsyncMock()
+  kafka_instance_mock = MagicMock()
+  kafka_instance_mock.publish = AsyncMock()
 
   with patch(
     "jobs.live_orderbooks.orderbooks.job.ccxtpro.binance", autospec=True
@@ -87,6 +89,8 @@ async def test_live_orderbooks_execute_prints_received_orderbook_and_closes_exch
         "exchange_id": "binance",
         "exchange_symbols": ["BTC/USDT"],
         "market_type": "spot",
+        "kafka": kafka_instance_mock,
+        "kafka_topic": "orderbooks",
       },
     )
 
@@ -96,12 +100,8 @@ async def test_live_orderbooks_execute_prints_received_orderbook_and_closes_exch
   exchange_instance_mock.watch_order_book_for_symbols.assert_has_awaits(
     [call(["BTC/USDT"]), call(["BTC/USDT"])]
   )
-  output = capsys.readouterr().out
-  assert "symbol='BTC/USDT'" in output
-  assert "top_bid='65000.1234567890'" in output
-  assert "top_bid_amnt='0.5000000000'" in output
-  assert "top_ask='65001.1234567890'" in output
-  assert "top_ask_amnt='0.7500000000'" in output
+  assert capsys.readouterr().out == ""
+  kafka_instance_mock.publish.assert_awaited_once()
   logger_instance_mock.error.assert_not_called()
   exchange_instance_mock.close.assert_awaited_once()
 
@@ -119,6 +119,8 @@ async def test_live_orderbooks_execute_handles_empty_bid_and_ask_lists(
     ]
   )
   exchange_instance_mock.close = AsyncMock()
+  kafka_instance_mock = MagicMock()
+  kafka_instance_mock.publish = AsyncMock()
 
   with patch(
     "jobs.live_orderbooks.orderbooks.job.ccxtpro.binance", autospec=True
@@ -131,17 +133,16 @@ async def test_live_orderbooks_execute_handles_empty_bid_and_ask_lists(
         "exchange_id": "binance",
         "exchange_symbols": ["BTC/USDT"],
         "market_type": "spot",
+        "kafka": kafka_instance_mock,
+        "kafka_topic": "orderbooks",
       },
     )
 
     with pytest.raises(asyncio.CancelledError):
       await live_orderbooks_job.execute()
 
-  output = capsys.readouterr().out
-  assert "top_bid='0.0000000000'" in output
-  assert "top_bid_amnt='0.0000000000'" in output
-  assert "top_ask='0.0000000000'" in output
-  assert "top_ask_amnt='0.0000000000'" in output
+  assert capsys.readouterr().out == ""
+  kafka_instance_mock.publish.assert_awaited_once()
   exchange_instance_mock.close.assert_awaited_once()
 
 
@@ -182,8 +183,13 @@ async def test_main_initializes_live_orderbooks_job_from_environment() -> None:
     "EXCHANGE_ID": "binance",
     "MARKET_TYPE": "spot",
     "EXCHANGE_SYMBOLS": "BTC/USDT,ETH/USDT",
+    "KAFKA_BOOTSTRAP_SERVERS": "localhost:9092",
+    "KAFKA_TOPIC": "orderbooks",
   }
   logger_instance_mock = MagicMock()
+  kafka_instance_mock = MagicMock()
+  kafka_instance_mock.connect = AsyncMock()
+  kafka_instance_mock.create_topic = AsyncMock()
   live_orderbooks_instance_mock = MagicMock()
   live_orderbooks_instance_mock.execute = AsyncMock()
 
@@ -193,6 +199,7 @@ async def test_main_initializes_live_orderbooks_job_from_environment() -> None:
     patch(
       "jobs.live_orderbooks.orderbooks.job.LiveOrderbooks", autospec=True
     ) as live_orderbooks_class,
+    patch("jobs.live_orderbooks.orderbooks.job.KafkaInstance", return_value=kafka_instance_mock),
   ):
     logger_class.return_value = logger_instance_mock
     live_orderbooks_class.return_value = live_orderbooks_instance_mock
@@ -205,6 +212,10 @@ async def test_main_initializes_live_orderbooks_job_from_environment() -> None:
       "exchange_id": "binance",
       "exchange_symbols": ["BTC/USDT", "ETH/USDT"],
       "market_type": "spot",
+      "kafka": kafka_instance_mock,
+      "kafka_topic": "orderbooks",
     },
   )
   live_orderbooks_instance_mock.execute.assert_awaited_once()
+  kafka_instance_mock.connect.assert_awaited_once()
+  kafka_instance_mock.create_topic.assert_awaited_once_with("orderbooks")

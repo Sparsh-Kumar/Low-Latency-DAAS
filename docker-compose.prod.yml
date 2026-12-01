@@ -1,5 +1,31 @@
 services:
 
+  kafka-controller:
+    restart: always
+    ports:
+      - "9093:9093"
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'       # Hard cap: Max 1 CPU core
+          memory: 2G        # Hard cap: Max 2GB RAM
+        reservations:
+          cpus: '0.25'      # Soft guarantee: At least 0.25 CPU core reserved
+          memory: 1G        # Soft guarantee: 1GB RAM reserved
+
+  kafka-broker:
+    restart: always
+    ports:
+      - "9092:9092"
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'       # Hard cap: Max 2 CPU cores
+          memory: 4G        # Hard cap: Max 4GB RAM
+        reservations:
+          cpus: '0.5'       # Soft guarantee: At least 0.5 CPU core reserved
+          memory: 2G        # Soft guarantee: 2GB RAM reserved
+
   mongodb:
     restart: always
     deploy:
@@ -25,7 +51,7 @@ services:
   pgadmin:
     restart: always
     ports:
-      - "127.0.0.1:5050:80"
+      - "5050:80"
     deploy:
       resources:
         limits:
@@ -38,7 +64,7 @@ services:
   mongo-express:
     restart: always
     ports:
-      - "127.0.0.1:8081:8081"
+      - "8081:8081"
     deploy:
       resources:
         limits:
