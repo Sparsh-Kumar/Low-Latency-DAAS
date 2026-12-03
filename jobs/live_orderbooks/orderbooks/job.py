@@ -58,6 +58,7 @@ class LiveOrderbooks(BaseJob):
         f"Failed to get orderbooks of exchange={self._exchange_id}, "
         f"symbols=[{self._exchange_symbols}] with {e}"
       )
+      await self._kafka.close()
     finally:
       await self._exchange.close()
 

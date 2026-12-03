@@ -28,10 +28,10 @@ services:
       CLUSTER_ID: ${CLUSTER_ID:?required}
       KAFKA_NODE_ID: ${BROKER_NODE_ID:?required}
       KAFKA_PROCESS_ROLES: "broker"
-      KAFKA_LISTENERS: "INTERNAL://0.0.0.0:9092"
-      KAFKA_ADVERTISED_LISTENERS: INTERNAL://localhost:9092
+      KAFKA_LISTENERS: "INTERNAL://0.0.0.0:9092,EXTERNAL://0.0.0.0:29092"
+      KAFKA_ADVERTISED_LISTENERS: "INTERNAL://kafka-broker:9092,EXTERNAL://localhost:9092"
       KAFKA_INTER_BROKER_LISTENER_NAME: "INTERNAL"
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: "INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT"
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: "INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT"
       KAFKA_CONTROLLER_LISTENER_NAMES: "CONTROLLER"
       KAFKA_CONTROLLER_QUORUM_VOTERS: ${KAFKA_CONTROLLER_QUORUM_VOTERS:?required}
       KAFKA_LOG_DIRS: "/var/lib/kafka_broker/data"
@@ -40,9 +40,33 @@ services:
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_LOG_RETENTION_MS: "5000" # Marks messages as expired and ready for deletion 5 seconds after they arrive.
+      KAFKA_LOG_SEGMENT_BYTES: "1048576" # Limits each log file to 1 MB so files close quickly and become eligible for deletion.
+      KAFKA_LOG_RETENTION_CHECK_INTERVAL_MS: "2000" # Checks for expired log files every 2 seconds instead of waiting 5 minutes.
+      KAFKA_LOG_SEGMENT_DELETE_DELAY_MS: "1000" # Permanently erases expired files from disk 1 second after they are marked for deletion.
 
     volumes:
       - kafka_broker:/var/lib/kafka_broker/data
+
+  akhq:
+    image: tchiotludo/akhq:0.28.0
+    container_name: akhq
+    restart: unless-stopped
+
+    environment:
+      AKHQ_CONFIGURATION: |
+        micronaut:
+          security:
+            enabled: false
+        akhq:
+          connections:
+            kafka-cluster:
+              properties:
+                bootstrap.servers: "kafka-broker:9092"
+
+    depends_on:
+      kafka-broker:
+        condition: service_started
 
   mongodb:
     image: mongo:8.0.29

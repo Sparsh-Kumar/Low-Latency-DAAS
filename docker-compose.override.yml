@@ -6,7 +6,11 @@ services:
 
   kafka-broker:
     ports:
-      - "9092:9092"
+      - "9092:29092"
+
+  akhq:
+    ports:
+      - "8080:8080"
 
   mongodb:
     ports:

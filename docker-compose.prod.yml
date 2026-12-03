@@ -16,7 +16,7 @@ services:
   kafka-broker:
     restart: always
     ports:
-      - "9092:9092"
+      - "9092:29092"
     deploy:
       resources:
         limits:
@@ -25,6 +25,19 @@ services:
         reservations:
           cpus: '0.5'       # Soft guarantee: At least 0.5 CPU core reserved
           memory: 2G        # Soft guarantee: 2GB RAM reserved
+
+  akhq:
+    restart: always
+    ports:
+      - "8080:8080"
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 1G
+        reservations:
+          cpus: '0.25'
+          memory: 512M
 
   mongodb:
     restart: always
