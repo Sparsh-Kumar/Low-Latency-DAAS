@@ -40,10 +40,11 @@ services:
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
-      KAFKA_LOG_RETENTION_MS: "5000" # Marks messages as expired and ready for deletion 5 seconds after they arrive.
-      KAFKA_LOG_SEGMENT_BYTES: "1048576" # Limits each log file to 1 MB so files close quickly and become eligible for deletion.
-      KAFKA_LOG_RETENTION_CHECK_INTERVAL_MS: "2000" # Checks for expired log files every 2 seconds instead of waiting 5 minutes.
-      KAFKA_LOG_SEGMENT_DELETE_DELAY_MS: "1000" # Permanently erases expired files from disk 1 second after they are marked for deletion.
+
+      KAFKA_LOG_RETENTION_MS: "1200000" # Marks messages as expired and ready for deletion 20 minutes (1,200 seconds) after they arrive.
+      KAFKA_LOG_SEGMENT_BYTES: "524288000" # Limits each log file to 500 MB before rolling over to a new file.
+      KAFKA_LOG_RETENTION_CHECK_INTERVAL_MS: "300000" # Default (5 minutes): Checks for expired log files every 5 minutes (300 seconds).
+      KAFKA_LOG_SEGMENT_DELETE_DELAY_MS: "60000" # Default (1 minute): Permanently erases expired files from disk 1 minute (60 seconds) after they are marked for deletion.
 
     volumes:
       - kafka_broker:/var/lib/kafka_broker/data
