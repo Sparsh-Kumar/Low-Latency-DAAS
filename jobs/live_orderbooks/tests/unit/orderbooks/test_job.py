@@ -2,6 +2,7 @@ import asyncio
 from unittest.mock import AsyncMock, MagicMock, call, patch
 
 import pytest  # type: ignore
+from common.types import OrderbookInformation  # type: ignore
 from jobs.live_orderbooks.orderbooks.job import LiveOrderbooks, main
 
 
@@ -102,6 +103,21 @@ async def test_live_orderbooks_execute_publishes_received_orderbook_and_closes_e
   )
   assert capsys.readouterr().out == ""
   kafka_instance_mock.publish.assert_awaited_once()
+  kafka_instance_mock.publish.assert_awaited_once_with(
+    "orderbooks",
+    "BTC/USDT:spot:binance",
+    OrderbookInformation(
+      symbol="BTC/USDT",
+      timestamp=1_700_000_000_000,
+      nonce=123,
+      top_bid="65000.1234567890",
+      top_bid_amnt="0.5000000000",
+      top_ask="65001.1234567890",
+      top_ask_amnt="0.7500000000",
+      bids=[[65000.123456789, 0.5], [64999, 1.2]],
+      asks=[[65001.123456789, 0.75], [65002, 1.4]],
+    ),
+  )
   logger_instance_mock.error.assert_not_called()
   exchange_instance_mock.close.assert_awaited_once()
 
@@ -121,6 +137,7 @@ async def test_live_orderbooks_execute_handles_empty_bid_and_ask_lists(
   exchange_instance_mock.close = AsyncMock()
   kafka_instance_mock = MagicMock()
   kafka_instance_mock.publish = AsyncMock()
+  kafka_instance_mock.close = AsyncMock()
 
   with patch(
     "jobs.live_orderbooks.orderbooks.job.ccxtpro.binance", autospec=True
@@ -143,6 +160,21 @@ async def test_live_orderbooks_execute_handles_empty_bid_and_ask_lists(
 
   assert capsys.readouterr().out == ""
   kafka_instance_mock.publish.assert_awaited_once()
+  kafka_instance_mock.publish.assert_awaited_once_with(
+    "orderbooks",
+    "BTC/USDT:spot:binance",
+    OrderbookInformation(
+      symbol="BTC/USDT",
+      timestamp=None,
+      nonce=None,
+      top_bid="0.0000000000",
+      top_bid_amnt="0.0000000000",
+      top_ask="0.0000000000",
+      top_ask_amnt="0.0000000000",
+      bids=[],
+      asks=[],
+    ),
+  )
   exchange_instance_mock.close.assert_awaited_once()
 
 
@@ -154,6 +186,8 @@ async def test_live_orderbooks_execute_logs_stream_error_and_closes_exchange() -
     side_effect=RuntimeError("WebSocket disconnected.")
   )
   exchange_instance_mock.close = AsyncMock()
+  kafka_instance_mock = MagicMock()
+  kafka_instance_mock.close = AsyncMock()
 
   with patch(
     "jobs.live_orderbooks.orderbooks.job.ccxtpro.binance", autospec=True
@@ -166,6 +200,8 @@ async def test_live_orderbooks_execute_logs_stream_error_and_closes_exchange() -
         "exchange_id": "binance",
         "exchange_symbols": ["BTC/USDT"],
         "market_type": "spot",
+        "kafka": kafka_instance_mock,
+        "kafka_topic": "orderbooks",
       },
     )
     await live_orderbooks_job.execute()
@@ -175,6 +211,7 @@ async def test_live_orderbooks_execute_logs_stream_error_and_closes_exchange() -
     "with WebSocket disconnected."
   )
   exchange_instance_mock.close.assert_awaited_once()
+  kafka_instance_mock.close.assert_awaited_once()
 
 
 @pytest.mark.unit

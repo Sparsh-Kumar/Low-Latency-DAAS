@@ -2,6 +2,7 @@ import asyncio
 from unittest.mock import AsyncMock, MagicMock, call, patch
 
 import pytest  # type: ignore
+from common.types import TradeInformation  # type: ignore
 from jobs.live_trades.trades.job import LiveTrades, main
 
 
@@ -51,9 +52,7 @@ def test_live_trades_initializes_exchange_with_market_configuration() -> None:
 
 
 @pytest.mark.unit
-async def test_live_trades_execute_prints_each_received_trade_and_closes_exchange(
-  capsys: pytest.CaptureFixture[str],
-) -> None:
+async def test_live_trades_execute_publishes_each_received_trade_and_closes_exchange() -> None:
   logger_instance_mock = MagicMock()
   exchange_instance_mock = MagicMock()
   exchange_instance_mock.watch_trades_for_symbols = AsyncMock(
@@ -80,6 +79,8 @@ async def test_live_trades_execute_prints_each_received_trade_and_closes_exchang
     ]
   )
   exchange_instance_mock.close = AsyncMock()
+  kafka_instance_mock = MagicMock()
+  kafka_instance_mock.publish = AsyncMock()
 
   with patch("jobs.live_trades.trades.job.ccxtpro.binance", autospec=True) as exchange_class:
     exchange_class.return_value = exchange_instance_mock
@@ -90,6 +91,8 @@ async def test_live_trades_execute_prints_each_received_trade_and_closes_exchang
         "exchange_id": "binance",
         "exchange_symbols": ["BTC/USDT"],
         "market_type": "spot",
+        "kafka": kafka_instance_mock,
+        "kafka_topic": "trades",
       },
     )
 
@@ -100,11 +103,32 @@ async def test_live_trades_execute_prints_each_received_trade_and_closes_exchang
     call(["BTC/USDT"]),
     call(["BTC/USDT"]),
   ]
-  output = capsys.readouterr().out
-  assert "trade-1" in output
-  assert "65000.1234567890" in output
-  assert "trade-2" in output
-  assert "65001.0000000000" in output
+  assert kafka_instance_mock.publish.await_args_list == [
+    call(
+      "trades",
+      "BTC/USDT:spot:binance",
+      TradeInformation(
+        id="trade-1",
+        symbol="BTC/USDT",
+        price="65000.1234567890",
+        amount="0.0123456789",
+        side="buy",
+        timestamp=1_700_000_000_000,
+      ),
+    ),
+    call(
+      "trades",
+      "BTC/USDT:spot:binance",
+      TradeInformation(
+        id="trade-2",
+        symbol="BTC/USDT",
+        price="65001.0000000000",
+        amount="0.5000000000",
+        side="sell",
+        timestamp=1_700_000_000_001,
+      ),
+    ),
+  ]
   logger_instance_mock.error.assert_not_called()
   exchange_instance_mock.close.assert_awaited_once()
 
@@ -117,6 +141,8 @@ async def test_live_trades_execute_logs_stream_error_and_closes_exchange() -> No
     side_effect=RuntimeError("WebSocket disconnected.")
   )
   exchange_instance_mock.close = AsyncMock()
+  kafka_instance_mock = MagicMock()
+  kafka_instance_mock.close = AsyncMock()
 
   with patch("jobs.live_trades.trades.job.ccxtpro.binance", autospec=True) as exchange_class:
     exchange_class.return_value = exchange_instance_mock
@@ -127,6 +153,8 @@ async def test_live_trades_execute_logs_stream_error_and_closes_exchange() -> No
         "exchange_id": "binance",
         "exchange_symbols": ["BTC/USDT"],
         "market_type": "spot",
+        "kafka": kafka_instance_mock,
+        "kafka_topic": "trades",
       },
     )
     await live_trades_job.execute()
@@ -135,6 +163,7 @@ async def test_live_trades_execute_logs_stream_error_and_closes_exchange() -> No
     "Failed to get trades of exchange=binance, symbols=[['BTC/USDT']] with WebSocket disconnected."
   )
   exchange_instance_mock.close.assert_awaited_once()
+  kafka_instance_mock.close.assert_awaited_once()
 
 
 @pytest.mark.unit
@@ -143,8 +172,13 @@ async def test_main_initializes_live_trades_job_from_environment() -> None:
     "EXCHANGE_ID": "binance",
     "MARKET_TYPE": "spot",
     "EXCHANGE_SYMBOLS": "BTC/USDT,ETH/USDT",
+    "KAFKA_BOOTSTRAP_SERVERS": "localhost:9092",
+    "KAFKA_TOPIC": "trades",
   }
   logger_instance_mock = MagicMock()
+  kafka_instance_mock = MagicMock()
+  kafka_instance_mock.connect = AsyncMock()
+  kafka_instance_mock.create_topic = AsyncMock()
   live_trades_instance_mock = MagicMock()
   live_trades_instance_mock.execute = AsyncMock()
 
@@ -152,6 +186,7 @@ async def test_main_initializes_live_trades_job_from_environment() -> None:
     patch.dict("os.environ", environment),
     patch("jobs.live_trades.trades.job.CustomLogger", autospec=True) as logger_class,
     patch("jobs.live_trades.trades.job.LiveTrades", autospec=True) as live_trades_class,
+    patch("jobs.live_trades.trades.job.KafkaInstance", return_value=kafka_instance_mock),
   ):
     logger_class.return_value = logger_instance_mock
     live_trades_class.return_value = live_trades_instance_mock
@@ -164,6 +199,10 @@ async def test_main_initializes_live_trades_job_from_environment() -> None:
       "exchange_id": "binance",
       "exchange_symbols": ["BTC/USDT", "ETH/USDT"],
       "market_type": "spot",
+      "kafka": kafka_instance_mock,
+      "kafka_topic": "trades",
     },
   )
   live_trades_instance_mock.execute.assert_awaited_once()
+  kafka_instance_mock.connect.assert_awaited_once()
+  kafka_instance_mock.create_topic.assert_awaited_once_with("trades")

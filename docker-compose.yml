@@ -101,6 +101,16 @@ services:
       retries: 5
       start_period: 30s
 
+  minio:
+    image: chainguard/minio:latest
+    container_name: minio
+    restart: unless-stopped
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?required}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?required}
+    volumes:
+      - minio-data:/data
+    command: server /data --console-address ":9001"
 
   pgadmin:
     image: dpage/pgadmin4:latest
@@ -136,6 +146,8 @@ volumes:
   mongodb-data:
     driver: local
   postgres-data:
+    driver: local
+  minio-data:
     driver: local
   pgadmin-data:
     driver: local
