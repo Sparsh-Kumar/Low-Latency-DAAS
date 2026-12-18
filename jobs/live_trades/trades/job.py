@@ -1,5 +1,6 @@
 import asyncio
 import os
+from time import monotonic
 from typing import Any
 
 import ccxt.pro as ccxtpro  # type: ignore
@@ -14,6 +15,7 @@ class LiveTrades(BaseJob):
     self, job_name: str | None = None, job_payload: dict[str, Any] | None = None
   ) -> None:
     super().__init__(job_name, job_payload)
+    self._log_interval_seconds: int = 60
     self._logger: CustomLogger | None = self._job_payload.get("logger", None)
     self._exchange_id: str | None = self._job_payload.get("exchange_id", None)
     self._exchange_symbols: list[str] | None = self._job_payload.get("exchange_symbols", None)
@@ -32,9 +34,18 @@ class LiveTrades(BaseJob):
     self._exchange = getattr(ccxtpro, self._exchange_id)(self._exchange_config)
 
   async def execute(self) -> None:
+    next_log_at: float | None = None
     try:
       while True:
-        live_trades = await self._exchange.watch_trades_for_symbols(self._exchange_symbols)
+        try:
+          live_trades = await self._exchange.watch_trades_for_symbols(self._exchange_symbols)
+        except (ccxtpro.NetworkError, ConnectionError) as e:
+          self._logger.warning(
+            f"Retrying trades for exchange={self._exchange_id}, "
+            f"symbols=[{self._exchange_symbols}] after {e}"
+          )
+          await asyncio.sleep(1)
+          continue
         for live_trade in live_trades:
           price = live_trade.get("price", 0)
           amount = live_trade.get("amount", 0)
@@ -48,6 +59,13 @@ class LiveTrades(BaseJob):
           )
           partition_key = f"{trade_information.symbol}:{self._market_type}:{self._exchange_id}"
           await self._kafka.publish(self._kafka_topic, partition_key, trade_information)
+          now = monotonic()
+          if next_log_at is None or now >= next_log_at:
+            self._logger.info(
+              f"Publishing live trades to Kafka exchange={self._exchange_id} "
+              f"topic={self._kafka_topic} symbol={trade_information.symbol}"
+            )
+            next_log_at = now + self._log_interval_seconds
     except Exception as e:
       self._logger.error(
         f"Failed to get trades of exchange={self._exchange_id}, "

@@ -2,8 +2,84 @@ import asyncio
 from unittest.mock import AsyncMock, MagicMock, call, patch
 
 import pytest  # type: ignore
+from ccxt import RequestTimeout  # type: ignore
 from common.types import TradeInformation  # type: ignore
 from jobs.live_trades.trades.job import LiveTrades, main
+
+
+@pytest.mark.unit
+async def test_execute_retries_trades_connection_timeout() -> None:
+  logger = MagicMock()
+  kafka = MagicMock()
+  kafka.publish = AsyncMock()
+  kafka.close = AsyncMock()
+  exchange = MagicMock()
+  exchange.watch_trades_for_symbols = AsyncMock(
+    side_effect=[RequestTimeout("Timed out"), [{"symbol": "BTC/USDT"}], asyncio.CancelledError()]
+  )
+  exchange.close = AsyncMock()
+
+  with (
+    patch("jobs.live_trades.trades.job.ccxtpro.binance", return_value=exchange),
+    patch("jobs.live_trades.trades.job.asyncio.sleep", new_callable=AsyncMock) as sleep,
+  ):
+    job = LiveTrades(
+      "live_trade_job",
+      {
+        "logger": logger,
+        "exchange_id": "binance",
+        "exchange_symbols": ["BTC/USDT"],
+        "market_type": "spot",
+        "kafka": kafka,
+        "kafka_topic": "trades",
+      },
+    )
+    with pytest.raises(asyncio.CancelledError):
+      await job.execute()
+
+  assert exchange.watch_trades_for_symbols.await_count == 3
+  kafka.publish.assert_awaited_once()
+  kafka.close.assert_not_awaited()
+  exchange.close.assert_awaited_once()
+  sleep.assert_awaited_once_with(1)
+
+
+@pytest.mark.unit
+async def test_execute_logs_successful_publishes_at_intervals() -> None:
+  logger = MagicMock()
+  kafka = MagicMock()
+  kafka.publish = AsyncMock()
+  exchange = MagicMock()
+  exchange.watch_trades_for_symbols = AsyncMock(
+    side_effect=[[{"symbol": "BTC/USDT"}] * 4, asyncio.CancelledError()]
+  )
+  exchange.close = AsyncMock()
+
+  with (
+    patch("jobs.live_trades.trades.job.ccxtpro.binance", return_value=exchange),
+    patch("jobs.live_trades.trades.job.monotonic", side_effect=[10, 14, 15, 16]),
+  ):
+    job = LiveTrades(
+      "live_trade_job",
+      {
+        "logger": logger,
+        "exchange_id": "binance",
+        "exchange_symbols": ["BTC/USDT"],
+        "market_type": "spot",
+        "kafka": kafka,
+        "kafka_topic": "trades",
+      },
+    )
+    assert job._log_interval_seconds == 60
+    job._log_interval_seconds = 5
+    with pytest.raises(asyncio.CancelledError):
+      await job.execute()
+
+  assert kafka.publish.await_count == 4
+  assert logger.info.call_args_list == [
+    call("Publishing live trades to Kafka exchange=binance topic=trades symbol=BTC/USDT"),
+    call("Publishing live trades to Kafka exchange=binance topic=trades symbol=BTC/USDT"),
+  ]
 
 
 @pytest.mark.unit
