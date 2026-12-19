@@ -280,7 +280,8 @@ async def test_live_orderbooks_execute_logs_stream_error_and_closes_exchange() -
         "kafka_topic": "orderbooks",
       },
     )
-    await live_orderbooks_job.execute()
+    with pytest.raises(RuntimeError, match="WebSocket disconnected."):
+      await live_orderbooks_job.execute()
 
   logger_instance_mock.error.assert_called_once_with(
     "Failed to get orderbooks of exchange=binance, symbols=[['BTC/USDT']] "

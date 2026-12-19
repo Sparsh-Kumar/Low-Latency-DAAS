@@ -145,7 +145,7 @@ class LiveTradesConsumer(BaseJob):
         f"Failed to consume trades from topic={self._kafka_topic}, "
         f"partition_key={self._partition_key} with {e}"
       )
-      raise
+      raise  # Re-raises the original exception with its full traceback
     finally:
       await consumer.stop()
 

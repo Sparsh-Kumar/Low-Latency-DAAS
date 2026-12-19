@@ -72,6 +72,7 @@ class LiveTrades(BaseJob):
         f"symbols=[{self._exchange_symbols}] with {e}"
       )
       await self._kafka.close()
+      raise  # Re-raises the original exception with its full traceback
     finally:
       await self._exchange.close()
 

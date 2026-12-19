@@ -233,7 +233,8 @@ async def test_live_trades_execute_logs_stream_error_and_closes_exchange() -> No
         "kafka_topic": "trades",
       },
     )
-    await live_trades_job.execute()
+    with pytest.raises(RuntimeError, match="WebSocket disconnected."):
+      await live_trades_job.execute()
 
   logger_instance_mock.error.assert_called_once_with(
     "Failed to get trades of exchange=binance, symbols=[['BTC/USDT']] with WebSocket disconnected."

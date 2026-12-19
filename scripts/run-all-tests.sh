@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 
+export TEST_DOCKER_IMAGE="alpine:latest"
+
 test_status=0
 
 for project in jobs/* libs/*; do
